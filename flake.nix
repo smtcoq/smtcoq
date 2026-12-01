@@ -70,4 +70,14 @@
           );
         };
     };
+
+  nixConfig = {
+    extra-substituters = [
+      "https://134.158.74.151.nip.io/SMTCoq"
+    ];
+
+    extra-trusted-public-keys = [
+      "SMTCoq:j3OQrvLIOhlgIjiXFTGzL5uCewrWi3whQHa6e6AjZLc"
+    ];
+  };
 }
