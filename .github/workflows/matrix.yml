@@ -12,8 +12,8 @@ jobs:
   build:
     name: ${{ matrix.name }}
     secrets:
-      CELLER_ENDPOINT: ${{ secrets.CELLER_ENDPOINT }}
-      CELLER_CACHE: ${{ secrets.CELLER_CACHE }}
+      CELLER_ENDPOINT: "https://134.158.74.151.nip.io/"
+      CELLER_CACHE: "SMTCoq"
       CELLER_TOKEN: ${{ secrets.CELLER_TOKEN }}
 
     strategy:
