@@ -10,18 +10,22 @@
 (**************************************************************************)
 
 
-From Stdlib Require Import Bool OrderedType.
+From Stdlib Require Import Bool List RelationClasses.
 
 (** This file defines a number of typeclasses which are useful to build the
     terms of SMT (in particular arrays indexed by instances of these
     classes). *)
 
 
-(** Types with a Boolean equality that reflects Leibniz equality *)
+(** Types with a Boolean equality that reflects a decidable equivalence *)
 Class EqbType T := {
- eqb : T -> T -> bool;
- eqb_spec : forall x y, eqb x y = true <-> x = y
+  eqP : T -> T -> Prop;
+  eqP_equiv :> Equivalence eqP;
+  eqb : T -> T -> bool;
+  eqb_spec : forall x y, eqb x y = true <-> eqP x y
 }.
+
+#[export] Existing Instance eqP_equiv.
 
 
 (** Basic properties on types with Boolean equality *)
@@ -30,88 +34,38 @@ Section EqbTypeProp.
   Context `{ET : EqbType T}.
 
   Lemma eqb_refl x : eqb x x = true.
-  Proof. now rewrite eqb_spec. Qed.
+  Proof. apply eqb_spec. reflexivity. Qed.
 
   Lemma eqb_sym x y : eqb x y = true -> eqb y x = true.
-  Proof. rewrite !eqb_spec. now intros ->. Qed.
+  Proof. rewrite !eqb_spec. now intros; symmetry. Qed.
 
   Lemma eqb_trans x y z : eqb x y = true -> eqb y z = true -> eqb x z = true.
-  Proof. rewrite !eqb_spec. now intros ->. Qed.
+  Proof. rewrite !eqb_spec. now intros; transitivity y. Qed.
 
-  Lemma eqb_spec_false x y : eqb x y = false <-> x <> y.
+  Lemma eqb_spec_false x y : eqb x y = false <-> ~ eqP x y.
   Proof.
     split.
-    - intros H1 H2. subst y. rewrite eqb_refl in H1. inversion H1.
-    - intro H. case_eq (eqb x y); auto. intro H1. elim H. now rewrite <- eqb_spec.
+    - intros H1 H2. rewrite (proj2 (eqb_spec x y) H2) in H1. discriminate.
+    - intro H. case_eq (eqb x y); auto. intro H1.
+      exfalso. apply H. now apply eqb_spec.
   Qed.
 
-  Lemma reflect_eqb x y : reflect (x = y) (eqb x y).
+  Lemma reflect_eqb x y : reflect (eqP x y) (eqb x y).
   Proof.
     case_eq (eqb x y); intro H; constructor.
-    - now rewrite eqb_spec in H.
-    - now rewrite eqb_spec_false in H.
+    - now apply eqb_spec.
+    - now apply eqb_spec_false.
   Qed.
 
   Lemma eqb_sym2 x y : eqb x y = eqb y x.
   Proof.
-    case_eq (eqb y x); intro H.
-    - now apply eqb_sym.
-    - rewrite eqb_spec_false in *. auto.
+    case_eq (eqb x y); intro Hxy; case_eq (eqb y x); intro Hyx; auto.
+    - exfalso. apply eqb_spec in Hxy. apply eqb_spec_false in Hyx.
+      apply Hyx. now symmetry.
+    - exfalso. apply eqb_spec_false in Hxy. apply eqb_spec in Hyx.
+      apply Hxy. now symmetry.
   Qed.
 End EqbTypeProp.
-
-
-(** Class of types with a partial order *)
-Class OrdType T := {
-  lt: T -> T -> Prop;
-  lt_trans : forall x y z : T, lt x y -> lt y z -> lt x z;
-  lt_not_eq : forall x y : T, lt x y -> x <> y
-}.
-
-Create HintDb typeclass_ordtype discriminated.
-Hint Constants Transparent : typeclass_ordtype.
-Hint Projections Opaque : typeclass_ordtype.
-Hint Variables Opaque : typeclass_ordtype.
-#[export] Hint Resolve lt_not_eq lt_trans : typeclass_ordtype.
-
-
-Global Instance StrictOrder_OrdType T `(OrdType T) :
-  StrictOrder (lt : T -> T -> Prop).
-Proof.
-  split.
-  unfold Irreflexive, Reflexive, complement.
-  intros. apply lt_not_eq in H0; auto.
-  unfold Transitive. intros x y z. apply lt_trans.
-Qed.
-
-(** Augment class of partial order with a compare function to obtain a total
-    order *)
-Class Comparable T {ot:OrdType T} := {
-  compare : forall x y : T, Compare lt eq x y
-}.
-
-
-(* A Comparable type is also an EqbType *)
-Section Comparable2EqbType.
-  Generalizable Variable T.
-  Context `{OTT : OrdType T}.
-  Context `{CT : Comparable T}.
-
-  Definition compare2eqb (x y:T) : bool :=
-    match compare x y with
-    | EQ _ => true
-    | _ => false
-    end.
-
-  Lemma compare2eqb_spec x y : compare2eqb x y = true <-> x = y.
-  Proof.
-    unfold compare2eqb.
-    case_eq (compare x y); simpl; intros e He; split; try discriminate;
-      try (intros ->; elim (lt_not_eq _ _ e (eq_refl _))); auto.
-  Qed.
-
-  Instance Comparable2EqbType : EqbType T := Build_EqbType _ _ compare2eqb_spec.
-End Comparable2EqbType.
 
 
 (** Class of inhabited types *)
@@ -122,43 +76,26 @@ Class Inhabited T := {
 (** * CompDec: Merging all previous classes *)
 
 Class CompDec T := {
-  ty := T;                      (* This is redundant for performance reasons *)
-  Eqb :: EqbType ty;             (* This is redundant since implied by Comp, but it actually allows us to choose a specific equality function *)
-  Ordered :: OrdType ty;
-  Comp :: @Comparable ty Ordered;
+  ty := T;              (* This is redundant for performance reasons *)
+  Eqb :: EqbType ty;
   Inh :: Inhabited ty
 }.
 
 
-Global Instance eqbtype_of_compdec {t} `{c: CompDec t} : (EqbType t) :=
-  let (_, eqb, _, _, _) := c in eqb.
-
-Global Instance ord_of_compdec {t} `{c: CompDec t} : (OrdType t) :=
-  let (_, _, ord, _, _) := c in ord.
-
-Global Instance inh_of_compdec {t} `{c: CompDec t} : (Inhabited t) :=
-  let (_, _, _, _, inh) := c in inh.
-
-Global Instance comp_of_compdec {t} `{c: CompDec t} : @Comparable t (ord_of_compdec (t:=t)).
-Proof.
-  destruct c; trivial.
-Defined.
-
+Global Instance eqbtype_of_compdec {t} `{c: CompDec t} : (EqbType t) := c.(Eqb).
+Global Instance inh_of_compdec {t} `{c: CompDec t} : (Inhabited t) := c.(Inh).
 
 Definition type_compdec {ty:Type} (cd : CompDec ty) := ty.
-
-Definition eqb_of_compdec {t} (c : CompDec t) : t -> t -> bool :=
-  match eqbtype_of_compdec (t:=t) with
-  | {| eqb := eqb |} => eqb
-  end.
-
+Definition eqP_of_compdec {t} (c : CompDec t) : t -> t -> Prop := c.(Eqb).(eqP).
+Definition eqb_of_compdec {t} (c : CompDec t) : t -> t -> bool := c.(Eqb).(eqb).
 
 Lemma compdec_eq_eqb {T:Type} {c : CompDec T} : forall x y : T,
-    x = y <-> eqb_of_compdec c x y = true.
+  c.(Eqb).(eqP) x y <-> eqb_of_compdec c x y = true.
 Proof.
-  intros x y. destruct c as [TY [E HE] O C I]. unfold eqb_of_compdec. simpl. now rewrite HE.
+  intros x y. split.
+  - apply (proj2 (@eqb_spec T c.(Eqb) x y)).
+  - apply (proj1 (@eqb_spec T c.(Eqb) x y)).
 Qed.
-
 
 Record typ_compdec : Type := Typ_compdec {
   te_carrier : Type;
@@ -170,21 +107,19 @@ Section CompDec_from.
 
   Variable T : Type.
 
+  Variable eqP' : T -> T -> Prop.
+  Variable eqP'_equiv : Equivalence eqP'.
+
   Variable eqb' : T -> T -> bool.
-  Variable eqb'_spec : forall x y, eqb' x y = true <-> x = y.
-
-  Variable lt' : T -> T -> Prop.
-  Hypothesis lt'_trans : forall x y z : T, lt' x y -> lt' y z -> lt' x z.
-  Hypothesis lt'_neq : forall x y : T, lt' x y -> x <> y.
-
-  Variable compare': forall x y : T, Compare lt' eq x y.
+  Variable eqb'_spec : forall x y, eqb' x y = true <-> eqP' x y.
 
   Variable d : T.
 
   Program Instance CompDec_from : (CompDec T) := {|
-    Eqb := {| eqb := eqb'; eqb_spec := eqb'_spec |};
-    Ordered := {| lt := lt'; lt_trans := lt'_trans |};
-    Comp := {| compare := compare' |};
+    Eqb := {| eqP := eqP';
+              eqP_equiv := eqP'_equiv;
+              eqb := eqb';
+              eqb_spec := eqb'_spec |};
     Inh := {| default_value := d |}
   |}.
 
@@ -210,26 +145,60 @@ Section list_EqbType.
   Generalizable Variable A.
   Context `{HA : EqbType A}.
 
- Fixpoint eqb_list (xs ys:list A) : bool :=
+  Fixpoint eqP_list (xs ys: list A) : Prop :=
+    match xs, ys with
+    | nil, nil => True
+    | x :: xs, y :: ys => eqP x y /\ eqP_list xs ys
+    | _, _ => False
+    end.
+
+  Lemma eqP_list_refl : Reflexive eqP_list.
+  Proof. intros l. now induction l. Qed.
+
+  Lemma eqP_list_sym : Symmetric eqP_list.
+  Proof.
+    intros l l' H. revert l' H.
+    induction l as [|?? IH]; intros [|] H; simpl in *; auto.
+    destruct H as [Hx Hl].
+    now split; [symmetry | apply IH].
+  Qed.
+
+  Lemma eqP_list_trans : Transitive eqP_list.
+  Proof.
+    intros l.
+    induction l as [|x xs IH];
+      intros [|y ys] [|z zs] H1 H2; simpl in *; auto.
+    { contradiction. }
+
+    destruct H1 as [Hxy Hxs], H2 as [Hyz Hys].
+    split.
+    - apply (@Equivalence_Transitive A eqP eqP_equiv x y z Hxy Hyz).
+    - apply (IH ys zs Hxs Hys).
+  Qed.
+
+  Lemma eqP_list_equiv : Equivalence eqP_list.
+  Proof. split; [apply eqP_list_refl | apply eqP_list_sym | apply eqP_list_trans]. Qed.
+
+  Fixpoint eqb_list (xs ys:list A) : bool :=
     match xs, ys with
     | nil, nil => true
     | x::xs, y::ys => eqb x y && eqb_list xs ys
     | _, _ => false
     end.
 
-  Lemma eqb_list_spec xs : forall ys, eqb_list xs ys = true <-> xs = ys.
+  Lemma eqb_list_spec : forall xs ys, eqb_list xs ys = true <-> eqP_list xs ys.
   Proof.
-    induction xs as [ |x xs IHxs]; intros [ |y ys]; split; simpl; intro H; auto; try discriminate.
+    induction xs as [| x xs IHxs]; intros [| y ys]; split; simpl; intro H; auto; try discriminate.
     - rewrite andb_true_iff in H. destruct H as [H1 H2].
-      rewrite eqb_spec in H1; subst.
-      now rewrite (IHxs ys) in H2; subst.
-    - injection H. intros -> ->. rewrite andb_true_iff; split.
-      + now rewrite eqb_spec.
-      + now rewrite IHxs.
+      split; [now apply eqb_spec | now apply IHxs].
+    - destruct H as [H1 H2]. rewrite andb_true_iff.
+      split; [now apply eqb_spec | now apply IHxs].
   Qed.
 
   Global Instance list_eqbtype : EqbType (list A) :=
-    {| eqb := eqb_list;
+    {| eqP := eqP_list;
+       eqP_equiv := eqP_list_equiv;
+       eqb := eqb_list;
        eqb_spec := eqb_list_spec |}.
 
 End list_EqbType.
@@ -240,70 +209,10 @@ Section list.
   Generalizable Variable A.
   Context `{HA : CompDec A}.
 
-
-  Fixpoint list_lt (xs ys : list A) : Prop :=
-    match xs, ys with
-    | nil, nil => False
-    | nil, _::_ => True
-    | _::_, nil => False
-    | x::xs, y::ys => (lt x y) \/ (eqb x y = true /\ list_lt xs ys)
-    end.
-
-
-  Definition list_compare : forall (x y : list A), Compare list_lt Logic.eq x y.
-  Proof.
-    induction x as [ |x xs IHxs]; intros [ |y ys]; simpl.
-    - now apply EQ.
-    - now apply LT.
-    - now apply GT.
-    - case_eq (compare x y); intros l H.
-      + apply LT. simpl. now left.
-      + case_eq (IHxs ys); intros l1 H1.
-        * apply LT. simpl. right. split; auto. now apply eqb_spec.
-        * apply EQ. now rewrite l, l1.
-        * apply GT. simpl. right. split; auto. now apply eqb_spec.
-      + apply GT. simpl. now left.
-  Defined.
-
-
-  Lemma list_lt_trans : forall (x y z : list A),
-      list_lt x y -> list_lt y z -> list_lt x z.
-  Proof.
-    induction x as [ |x xs IHxs]; intros [ |y ys] [ |z zs]; simpl; auto.
-    - inversion 1.
-    - intros [H1|[H1a H1b]] [H2|[H2a H2b]].
-      + left; eapply lt_trans; eauto.
-      + left. unfold is_true in H2a. rewrite eqb_spec in H2a. now subst z.
-      + left. unfold is_true in H1a. rewrite eqb_spec in H1a. now subst y.
-      + right. split.
-        * unfold is_true in H1a. rewrite eqb_spec in H1a. now subst y.
-        * eapply IHxs; eauto.
-  Qed.
-
-
-  Lemma list_lt_not_eq : forall (x y : list A), list_lt x y -> x <> y.
-  Proof.
-    induction x as [ |x xs IHxs]; intros [ |y ys]; simpl; auto.
-    - discriminate.
-    - intros [H1|[H1 H2]]; intros H; inversion H; subst.
-      + now apply (lt_not_eq _ _ H1).
-      + now apply (IHxs _ H2).
-  Qed.
-
-
-  Global Instance list_ord : OrdType (list A) :=
-    Build_OrdType _ _ list_lt_trans list_lt_not_eq.
-
-
-  Global Instance list_comp : Comparable (list A) := Build_Comparable _ _ list_compare.
-
-
   Global Instance list_inh : Inhabited (list A) := Build_Inhabited _ nil.
 
-
   Global Instance list_compdec : CompDec (list A) := {|
-    Ordered := list_ord;
-    Comp := list_comp;
+    Eqb := list_eqbtype;
     Inh := list_inh
   |}.
 
@@ -315,61 +224,40 @@ Section prod_EqbType.
   Generalizable Variables A B.
   Context `{HA : EqbType A} `{HB : EqbType B}.
 
+  Definition eqP_prod (x y:A * B) : Prop :=
+    eqP (fst x) (fst y) /\ eqP (snd x) (snd y).
+
+  Lemma eqP_prod_equiv : Equivalence eqP_prod.
+  Proof.
+    split.
+    - intros [].
+      split; reflexivity.
+    - intros [] [] [].
+      split; now symmetry.
+    - intros [] [a2 b2] [] [] [].
+      split; [now transitivity a2 | now transitivity b2].
+  Qed.
+
   Definition eqb_prod (x y:A * B) : bool :=
     let (xa, xb) := x in
     let (ya, yb) := y in
     eqb xa ya && eqb xb yb.
 
-  Lemma eqb_prod_spec : forall x y, eqb_prod x y = true <-> x = y.
+  Lemma eqb_prod_spec : forall x y, eqb_prod x y = true <-> eqP_prod x y.
   Proof.
-    intros [xa xb] [ya yb]; simpl; split; rewrite andb_true_iff.
-    - rewrite !eqb_spec. now intros [-> ->].
-    - intro H. rewrite !eqb_spec. now inversion H.
+    intros [] []; simpl.
+    split; rewrite andb_true_iff.
+    - intros []. split; now apply eqb_spec.
+    - intros []. split; now apply eqb_spec.
   Qed.
 
   Global Instance prod_eqbtype : EqbType (prod A B) :=
-    {| eqb := eqb_prod;
+    {| eqP := eqP_prod;
+       eqP_equiv := eqP_prod_equiv;
+       eqb := eqb_prod;
        eqb_spec := eqb_prod_spec |}.
 
 End prod_EqbType.
-
-
-Section prod_OrdType.
-
-  Generalizable Variables A B.
-  Context `{HA : OrdType A} `{HB : OrdType B}.
-
-
-  Definition prod_lt (x y:A*B) : Prop :=
-    let (a1, b1) := x in
-    let (a2, b2) := y in
-    (lt a1 a2) \/ ((a1 = a2) /\ (lt b1 b2)).
-
-
-  Lemma prod_lt_trans : forall (x y z:A*B),
-      prod_lt x y -> prod_lt y z -> prod_lt x z.
-  Proof.
-    intros [a1 b1] [a2 b2] [a3 b3]; simpl.
-    intros [H1|[H1 H4]] [H2|[H2 H3]].
-    - left. eapply lt_trans; eauto.
-    - subst a3. now left.
-    - subst a2. now left.
-    - subst a2 a3. right. split; auto. eapply lt_trans; eauto.
-  Qed.
-
-
-  Lemma prod_lt_not_eq : forall (x y:A*B), prod_lt x y -> x <> y.
-  Proof.
-    intros [a1 b1] [a2 b2]; simpl.
-    intros [H1|[_ H1]] H3; inversion H3 as [[H4 H5]]; clear H3; subst a2 b2;
-      now apply (lt_not_eq _ _ H1).
-  Qed.
-
-
-  Global Instance prod_ord : OrdType (prod A B) :=
-    Build_OrdType _ _ prod_lt_trans prod_lt_not_eq.
-
-End prod_OrdType.
 
 
 Section prod.
@@ -377,34 +265,61 @@ Section prod.
   Generalizable Variables A B.
   Context `{HA : CompDec A} `{HB : CompDec B}.
 
-
-  Definition prod_compare : forall (x y:A*B), Compare lt Logic.eq x y.
-  Proof.
-    intros [a1 b1] [a2 b2].
-    case_eq (compare a1 a2); intros l H.
-    - apply LT. simpl. now left.
-    - case_eq (compare b1 b2); intros l1 H1.
-      + apply LT. simpl. now right.
-      + apply EQ. now subst.
-      + apply GT. simpl. now right.
-    - apply GT. simpl. now left.
-  Defined.
-
-
-  Global Instance prod_comp : Comparable (prod A B) := Build_Comparable _ _ prod_compare.
-
-
   Global Instance prod_inh : Inhabited (prod A B) :=
     Build_Inhabited _ (default_value, default_value).
 
-
   Global Instance prod_compdec : CompDec (prod A B) := {|
-    Ordered := prod_ord;
-    Comp := prod_comp;
+    Eqb := prod_eqbtype;
     Inh := prod_inh
   |}.
 
 End prod.
+
+
+Section option_EqbType.
+
+  Generalizable Variable A.
+  Context `{HA : EqbType A}.
+
+  Definition eqP_option (x y : option A) : Prop :=
+    match x, y with
+    | Some a, Some b => eqP a b
+    | None, None => True
+    | _, _ => False
+    end.
+
+  Lemma eqP_option_equiv : Equivalence eqP_option.
+  Proof.
+    split.
+    - intros [|]; simpl; reflexivity.
+    - intros [|] [|]; simpl in *; auto; now symmetry.
+    - intros [|] [b |] [|]; simpl in *; try contradiction; auto.
+      now transitivity b.
+  Qed.
+
+  Definition eqb_option (x y : option A) : bool :=
+    match x, y with
+    | Some a, Some b => eqb a b
+    | None, None => true
+    | _, _ => false
+    end.
+
+  Lemma eqb_option_spec : forall x y, eqb_option x y = true <-> eqP_option x y.
+  Proof.
+    intros [|] [|]; simpl; split; intros ?; auto.
+    - now apply eqb_spec.
+    - now apply eqb_spec.
+    - discriminate.
+    - discriminate.
+  Qed.
+
+  Global Instance option_eqbtype : EqbType (option A) :=
+    {| eqP := eqP_option;
+       eqP_equiv := eqP_option_equiv;
+       eqb := eqb_option;
+       eqb_spec := eqb_option_spec |}.
+
+End option_EqbType.
 
 
 Section option.
@@ -412,60 +327,10 @@ Section option.
   Generalizable Variable A.
   Context `{HA : CompDec A}.
 
-
-  Definition option_lt (x y : option A) : Prop :=
-    match x, y with
-    | Some a, Some b => lt a b
-    | Some _, None => True
-    | None, Some _ => False
-    | None, None => False
-    end.
-
-
-  Lemma option_lt_trans : forall (x y z : option A),
-      option_lt x y -> option_lt y z -> option_lt x z.
-  Proof.
-    intros [a| ] [b| ] [c| ]; simpl; auto.
-    - apply lt_trans.
-    - intros _ [].
-  Qed.
-
-
-  Lemma option_lt_not_eq : forall (x y : option A), option_lt x y -> x <> y.
-  Proof.
-    intros [a| ] [b| ]; simpl; auto.
-    - intros H1 H2. inversion H2 as [H3]. revert H3. now apply lt_not_eq.
-    - discriminate.
-  Qed.
-
-
-  Global Instance option_ord : OrdType (option A) :=
-    Build_OrdType _ _ option_lt_trans option_lt_not_eq.
-
-
-  Definition option_compare : forall (x y : option A), Compare option_lt Logic.eq x y.
-  Proof.
-    intros [a| ] [b| ]; simpl.
-    - case_eq (compare a b); intros l H.
-      + now apply LT.
-      + apply EQ. now subst b.
-      + now apply GT.
-    - now apply LT.
-    - now apply GT.
-    - now apply EQ.
-  Defined.
-
-  Global Instance option_comp : Comparable (option A) := Build_Comparable _ _ option_compare.
-
-  Global Instance option_eqbtype : EqbType (option A) := Comparable2EqbType.
-
-
   Global Instance option_inh : Inhabited (option A) := Build_Inhabited _ None.
 
-
   Global Instance option_compdec : CompDec (option A) := {|
-    Ordered := option_ord;
-    Comp := option_comp;
+    Eqb := option_eqbtype;
     Inh := option_inh
   |}.
 
