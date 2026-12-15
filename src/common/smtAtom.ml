@@ -274,29 +274,26 @@ module Op =
     let interp_eqarray t_i ti te =
       mklApp cequalarray
         [|SmtBtype.interp t_i ti; SmtBtype.interp t_i te;
-          SmtBtype.ord_interp t_i ti; SmtBtype.comp_interp t_i ti;
-          SmtBtype.ord_interp t_i te; SmtBtype.comp_interp t_i te;
+          SmtBtype.dec_interp t_i ti; SmtBtype.dec_interp t_i te;
           SmtBtype.inh_interp t_i te |]
 
     let interp_select t_i ti te =
       mklApp cselect
         [|SmtBtype.interp t_i ti; SmtBtype.interp t_i te;
-          SmtBtype.ord_interp t_i ti; SmtBtype.comp_interp t_i ti;
+          SmtBtype.dec_interp t_i ti;
           SmtBtype.inh_interp t_i te|]
 
     let interp_diff t_i ti te =
       mklApp cdiff
         [|SmtBtype.interp t_i ti; SmtBtype.interp t_i te;
-          SmtBtype.dec_interp t_i ti; SmtBtype.ord_interp t_i ti; SmtBtype.comp_interp t_i ti;
-          SmtBtype.dec_interp t_i te; SmtBtype.ord_interp t_i te; SmtBtype.comp_interp t_i te;
+          SmtBtype.dec_interp t_i ti; SmtBtype.dec_interp t_i te;
           SmtBtype.inh_interp t_i ti; SmtBtype.inh_interp t_i te |]
 
 
     let interp_store t_i ti te =
       mklApp cstore
         [|SmtBtype.interp t_i ti; SmtBtype.interp t_i te;
-          SmtBtype.dec_interp t_i ti; SmtBtype.ord_interp t_i ti; SmtBtype.comp_interp t_i ti;
-          SmtBtype.ord_interp t_i te; SmtBtype.comp_interp t_i te; SmtBtype.inh_interp t_i te |]
+          SmtBtype.dec_interp t_i ti |]
 
 
     let interp_eq t_i = function
@@ -1319,36 +1316,36 @@ module Atom =
         | _ -> assert false
 
       and mk_bop_select = function
-        | [ti;te;_;_;_;a;i] ->
+        | [ti;te;_;_;a;i] ->
           let ti' = SmtBtype.of_coq rt known_logic ti in
           let te' = SmtBtype.of_coq rt known_logic te in
           mk_bop (BO_select (ti', te')) [a; i]
         | _ -> assert false
 
       and mk_bop_diff = function
-        | [ti;te;_;_;_;_;_;_;_;_;a;b] ->
+        | [ti;te;_;_;_;_;a;b] ->
           let ti' = SmtBtype.of_coq rt known_logic ti in
           let te' = SmtBtype.of_coq rt known_logic te in
           mk_bop (BO_diffarray (ti', te')) [a; b]
         | _ -> assert false
 
       and mk_top_store = function
-        | [ti;te;_;_;_;_;_;_;a;i;e] ->
+        | [ti;te;_;a;i;e] ->
           let ti' = SmtBtype.of_coq rt known_logic ti in
           let te' = SmtBtype.of_coq rt known_logic te in
           mk_top (TO_store (ti', te')) [a; i; e]
         | _ -> assert false
 
       and mk_bop_farray_equal = function
-        | [ti;te;_;_;_;_;_;a;b] when SL.mem LArrays known_logic ->
+        | [ti;te;_;_;_;a;b] when SL.mem LArrays known_logic ->
           let ti' = SmtBtype.of_coq rt known_logic ti in
           let te' = SmtBtype.of_coq rt known_logic te in
           mk_teq (SmtBtype.TFArray (ti', te')) [a; b]
         (* We still want to interpret array equality as uninterpreted
            smtlib2 equality if the solver doesn't support arrays *)
-        | [ti;te;ord_ti;_;_;_;inh_te;a;b] ->
+        | [ti;te;_;_;inh_te;a;b] ->
           let ty = SmtBtype.of_coq rt known_logic
-              (mklApp cfarray [|ti; te; ord_ti; inh_te|]) in
+              (mklApp cfarray [|ti; te|]) in
           mk_teq ty [a;b]
         | _ -> assert false
 
