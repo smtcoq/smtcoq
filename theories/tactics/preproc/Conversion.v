@@ -156,7 +156,7 @@ Ltac2 rec generate_rels compdecs :=
       match! ty with
       | CompDec.CompDec ?a =>
           let hac := Control.hyp ha in
-          let rel := '(2%nat, @Logic.eq $a, @CompDec.eqb_of_compdec $a $hac, @CompDec.compdec_eq_eqb $a $hac) in
+          let rel := '(2%nat, @CompDec.eqP_of_compdec $a $hac, @CompDec.eqb_of_compdec $a $hac, @CompDec.compdec_eq_eqb $a $hac) in
           rel::(generate_rels compdecs')
       end
   end.
