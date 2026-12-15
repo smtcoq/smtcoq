@@ -27,23 +27,23 @@ Section FArray.
 
   Definition empty : farray := [].
 
-  Fixpoint find (i : key) (a : farray) : option elt :=
+  Fixpoint find (a : farray) (i : key) : option elt :=
     match a with
     | [] => None
-    | (k, v) :: a' => if eqb i k then Some v else find i a'
+    | (k, v) :: a' => if eqb i k then Some v else find a' i
     end.
 
-  Fixpoint remove (i : key) (a : farray) : farray :=
+  Fixpoint remove (a : farray) (i : key) : farray :=
     match a with
     | [] => []
-    | (k, v) :: a' => if eqb i k then remove i a' else (k, v) :: remove i a'
+    | (k, v) :: a' => if eqb i k then remove a' i else (k, v) :: remove a' i
     end.
 
   Definition store (a : farray) (i : key) (v : elt) : farray :=
-    (i, v) :: remove i a.
+    (i, v) :: remove a i.
 
   Definition select (a : farray) (i : key) : elt :=
-    match find i a with
+    match find a i with
     | Some v => v
     | None => default_value
     end.
@@ -77,7 +77,7 @@ Section FArray.
 
 
   Lemma find_equiv_key a i j :
-    eqP i j -> find i a = find j a.
+    eqP i j -> find a i = find a j.
   Proof.
     induction a as [| [k v]]; [ reflexivity |].
     intros Hij; simpl.
@@ -120,8 +120,108 @@ Section FArray.
     ~ eqP i j -> select (store a i v) j = select a j.
   Admitted.
 
-  Lemma equal_iff_eq : forall a b, equal a b = true <-> eqP_farray a b.
-  Admitted.
+
+  (* equal_iff_eq *)
+
+  Lemma select_equiv_key a i j :
+    eqP i j -> select a i = select a j.
+  Proof.
+    intros H. unfold select.
+    rewrite (find_equiv_key a i j H).
+    reflexivity.
+  Qed.
+
+  Lemma find_some_key a i v :
+    find a i = Some v ->
+      exists k, List.In k (map fst a) /\ eqP i k.
+  Proof.
+    induction a as [|[k v'] a IH].
+    { discriminate. }
+
+    intros H; simpl in H.
+    destruct (eqb i k) eqn:E.
+    - inversion H; subst.
+      exists k; split; [now left | now apply eqb_spec].
+    - destruct (IH H) as [k' [Hin Heq]].
+      exists k'; split; [now right | exact Heq].
+  Qed.
+
+  Lemma select_not_default_key a i :
+    ~ eqP (select a i) default_value ->
+      exists k, List.In k (map fst a) /\ eqP i k.
+  Proof.
+    intros H. unfold select in H.
+    destruct (find a i) as [v |] eqn:E.
+    - now apply find_some_key in E.
+    - exfalso. apply H. reflexivity.
+  Qed.
+
+  Lemma keys_imply_eqP_of_key a b i k :
+    eqP i k ->
+    List.In k (map fst a ++ map fst b) ->
+    (forall k, List.In k (map fst a ++ map fst b) -> eqP (select a k) (select b k)) ->
+    eqP (select a i) (select b i).
+  Proof.
+    intros Hik Hink Hkeys.
+    specialize (Hkeys k Hink).
+    now rewrite (select_equiv_key a i k Hik), (select_equiv_key b i k Hik).
+  Qed.
+
+  Lemma keys_imply_eqP_left a b i :
+    ~ eqP (select a i) default_value ->
+    (forall k, List.In k (map fst a ++ map fst b) -> eqP (select a k) (select b k)) ->
+    eqP (select a i) (select b i).
+  Proof.
+    intros Hdef Hkeys.
+    destruct (select_not_default_key a i Hdef) as [k [Hin Hik]].
+    eapply keys_imply_eqP_of_key; [ exact Hik | | exact Hkeys ].
+    apply in_or_app; left; exact Hin.
+  Qed.
+
+  Lemma keys_imply_eqP_right a b i :
+    ~ eqP (select b i) default_value ->
+    (forall k, List.In k (map fst a ++ map fst b) -> eqP (select a k) (select b k)) ->
+    eqP (select a i) (select b i).
+  Proof.
+    intros Hdef Hkeys.
+    destruct (select_not_default_key b i Hdef) as [k [Hin Hik]].
+    eapply keys_imply_eqP_of_key; [ exact Hik | | exact Hkeys ].
+    apply in_or_app; right; exact Hin.
+  Qed.
+
+  Lemma keys_imply_eqP : forall a b,
+    (forall k, 
+      List.In k (map fst a ++ map fst b) ->
+      eqP (select a k) (select b k)) ->
+    eqP_farray a b.
+  Proof.
+    intros a b Hkeys i.
+    destruct (eqb (select a i) default_value) eqn:Ha.
+    - apply eqb_spec in Ha.
+      destruct (eqb (select b i) default_value) eqn:Hb.
+      + apply eqb_spec in Hb.
+        eapply Equivalence_Transitive; [ exact Ha | ].
+        apply Equivalence_Symmetric; exact Hb.
+      + apply keys_imply_eqP_right.
+        * exact (proj1 (eqb_spec_false (select b i) default_value) Hb).
+        * exact Hkeys.
+    - apply keys_imply_eqP_left.
+      + exact (proj1 (eqb_spec_false (select a i) default_value) Ha).
+      + exact Hkeys.
+  Qed.
+
+  Lemma equal_iff_eq a b :
+    equal a b = true <-> eqP_farray a b.
+  Proof.
+    unfold equal; rewrite forallb_forall.
+    split.
+    - intros H; apply keys_imply_eqP.
+      intros; apply eqb_spec.
+      now apply H.
+    - intros H ??.
+      rewrite eqb_spec.
+      apply H.
+  Qed.
 
   Lemma select_at_diff a b :
     ~ eqP_farray a b -> ~ eqP (select a (diff a b)) (select b (diff a b)).
