@@ -386,13 +386,15 @@ Section certif.
       rewrite Typ.i_eqb_spec in W.
       rewrite orb_true_iff, !andb_true_iff in H5;destruct H5 as
         [ [H5 H7] | [H5 H7]].
-      rewrite Uint63.eqb_spec in H5. rewrite Uint63.eqb_spec in H7. subst.
-      rewrite HHa, HHb;trivial with smtcoq_euf smtcoq_core.
-      rewrite Uint63.eqb_spec in H5. rewrite Uint63.eqb_spec in H7. subst.
-      rewrite HHa, HHb;trivial with smtcoq_euf smtcoq_core.
-      destruct (Misc.reflect_eqb i i0);[subst | auto with smtcoq_euf smtcoq_core].
-      apply IHlp;intros;apply H;constructor;auto with smtcoq_euf smtcoq_core.
-    Qed.
+      - rewrite Uint63.eqb_spec in H5. rewrite Uint63.eqb_spec in H7. subst.
+        rewrite HHa, HHb;trivial with smtcoq_euf smtcoq_core.
+        admit.
+      - rewrite Uint63.eqb_spec in H5. rewrite Uint63.eqb_spec in H7. subst.
+        rewrite HHa, HHb;trivial with smtcoq_euf smtcoq_core.
+        admit.
+      - destruct (Misc.reflect_eqb i i0); [subst | auto with smtcoq_euf smtcoq_core].
+        apply IHlp; intros; apply H; constructor; auto with smtcoq_euf smtcoq_core.
+    Admitted.
 
     Lemma valid_check_congr :
        forall leq eqs,

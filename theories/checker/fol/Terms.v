@@ -288,11 +288,8 @@ Module Typ.
         let tti := type_compdec cti in
         let tte := type_compdec cte in
         existT (fun ty : Type => CompDec ty)
-               (@farray tti
-                        tte
-                        (@ord_of_compdec tti cti)
-                        (@inh_of_compdec tte cte))
-               (FArray_compdec tti tte)
+               (@FArray.farray tti tte)
+               (@FArray_compdec tti tte cti cte)
       | Tindex i =>
         existT (fun ty : Type => CompDec ty)
                (te_carrier (t_i .[of_Z (Z.of_N i)])) (te_compdec (t_i .[of_Z (Z.of_N i)]))
@@ -316,12 +313,6 @@ Module Typ.
     Global Instance eqb_interp (t:type) : EqbType (interp t) :=
       (@eqbtype_of_compdec (interp t) (interp_compdec t)).
 
-    Global Instance ord_interp (t:type) : OrdType (interp t) :=
-      @ord_of_compdec (interp t) (interp_compdec t).
-
-    Global Instance comp_interp (t:type) : Comparable (interp t) :=
-      @comp_of_compdec (interp t) (interp_compdec t).
-
     Global Instance inh_interp (t:type) : Inhabited (interp t) :=
       @inh_of_compdec (interp t) (interp_compdec t).
 
@@ -335,29 +326,28 @@ Module Typ.
 
 
       Lemma eqb_compdec_spec {t} (c : CompDec t) : forall x y,
-          eqb_of_compdec c x y = true <-> x = y.
+          eqb_of_compdec c x y = true <-> eqP_of_compdec c x y.
       Proof.
         intros x y.
-        destruct c as [TY [E HE] O C I].
-        unfold eqb_of_compdec.
-        simpl. now rewrite HE.
+        symmetry.
+        apply compdec_eq_eqb.
       Qed.
 
       Lemma eqb_compdec_spec_false {t} (c : CompDec t) : forall x y,
-          eqb_of_compdec c x y = false <-> x <> y.
+          eqb_of_compdec c x y = false <-> ~ eqP_of_compdec c x y.
       Proof.
         intros x y.
         apply eqb_spec_false.
       Qed.
 
-      Lemma i_eqb_spec : forall t x y, i_eqb t x y <-> x = y.
+      Lemma i_eqb_spec : forall t x y, i_eqb t x y <-> eqP_of_compdec (interp_compdec t) x y.
       Proof.
         intros.
         unfold i_eqb.
         apply eqb_compdec_spec.
       Qed.
 
-      Lemma i_eqb_spec_false : forall t x y, i_eqb t x y = false <-> x <> y.
+      Lemma i_eqb_spec_false : forall t x y, i_eqb t x y = false <-> ~ eqP_of_compdec (interp_compdec t) x y.
       Proof.
         intros.
         unfold i_eqb.
@@ -365,14 +355,14 @@ Module Typ.
       Qed.
 
       Lemma reflect_eqb_compdec {t} (c : CompDec t) : forall x y,
-          reflect (x = y) (eqb_of_compdec c x y).
+          reflect (eqP_of_compdec c x y) (eqb_of_compdec c x y).
       Proof.
         intros x y.
         apply CompDec.reflect_eqb.
       Qed.
 
 
-      Lemma reflect_i_eqb : forall t x y, reflect (x = y) (i_eqb t x y).
+      Lemma reflect_i_eqb : forall t x y, reflect (eqP_of_compdec (interp_compdec t) x y) (i_eqb t x y).
       Proof.
         intros.
         unfold i_eqb.
@@ -1518,7 +1508,7 @@ Qed.
            let cte := projT2 ite in
            let tti := type_compdec cti in
            let tte := type_compdec cte in
-           apply_binop (Typ.TFArray ti te) (Typ.TFArray ti te) ti (@FArray.diff tti tte (@eqbtype_of_compdec tti cti) (@ord_of_compdec tti cti) (@comp_of_compdec tti cti) (@eqbtype_of_compdec tte cte) (@ord_of_compdec tte cte) (@comp_of_compdec tte cte) (@inh_of_compdec tti cti) (@inh_of_compdec tte cte))
+           apply_binop (Typ.TFArray ti te) (Typ.TFArray ti te) ti (@FArray.diff tti tte (@eqbtype_of_compdec tti cti) (@eqbtype_of_compdec tte cte) (@inh_of_compdec tti cti) (@inh_of_compdec tte cte))
          end.
 
       Definition interp_top o :=
@@ -1530,7 +1520,7 @@ Qed.
            let cte := projT2 ite in
            let tti := type_compdec cti in
            let tte := type_compdec cte in
-           apply_terop (Typ.TFArray ti te) ti te (Typ.TFArray ti te) (@FArray.store tti tte (@eqbtype_of_compdec tti cti) (@ord_of_compdec tti cti) (@comp_of_compdec tti cti) (@ord_of_compdec tte cte) (@comp_of_compdec tte cte) (@inh_of_compdec tte cte))
+           apply_terop (Typ.TFArray ti te) ti te (Typ.TFArray ti te) (@FArray.store tti tte (@eqbtype_of_compdec tti cti))
          end.
 
       Fixpoint compute_interp ty acc l :=
@@ -1965,10 +1955,8 @@ Qed.
         rewrite !Typ.cast_refl.
         intros.
         exists ((@FArray.diff (Typ.interp t_i t') (Typ.interp t_i te)
-             (Typ.eqb_interp t_i t')
-             (Typ.ord_interp t_i t')
-             (Typ.comp_interp t_i t') (Typ.eqb_interp t_i te) (Typ.ord_interp t_i te)
-             (Typ.comp_interp t_i te) (Typ.inh_interp t_i t') (Typ.inh_interp t_i te) x1 x2)); auto.
+             (Typ.eqb_interp t_i t') (Typ.eqb_interp t_i te)
+             (Typ.inh_interp t_i t') (Typ.inh_interp t_i te) x1 x2)); auto.
 
         (* Ternary operatores *)
         destruct op as [ti te]; intros [ ti' te' | | | | | ];
@@ -1989,7 +1977,7 @@ Qed.
         intros.
         rewrite !Typ.cast_refl.
         intros.
-        exists (@FArray.store (Typ.interp t_i ti') (Typ.interp t_i te') (Typ.eqb_interp t_i ti') (Typ.ord_interp t_i ti') (Typ.comp_interp t_i ti') (Typ.ord_interp t_i te') (Typ.comp_interp t_i te') (Typ.inh_interp t_i te') x1 x2 x3); auto.
+        exists (@FArray.store (Typ.interp t_i ti') (Typ.interp t_i te') (Typ.eqb_interp t_i ti') x1 x2 x3); auto.
 
         (* N-ary operators *)
         destruct op as [A]; simpl; intros [ | | | | | ]; try discriminate; simpl; intros _; case (compute_interp A nil ha).
@@ -2471,7 +2459,7 @@ Qed.
           simpl; try (exists true; auto); intro k1;
             case (Typ.cast (v_type Typ.type interp_t (a .[ h2])) (Typ.TFArray ti te)) as [k2| ];
             simpl; try (exists true; reflexivity).
-        exists ((@FArray.diff (Typ.interp t_i ti) (Typ.interp t_i te) (Typ.eqb_interp t_i ti) (Typ.ord_interp t_i ti) (Typ.comp_interp t_i ti) (Typ.eqb_interp t_i te) (Typ.ord_interp t_i te) (Typ.comp_interp t_i te) (Typ.inh_interp t_i ti) (Typ.inh_interp t_i te) (k1 (Typ.interp t_i) x) (k2 (Typ.interp t_i) y))); auto.
+        exists ((@FArray.diff (Typ.interp t_i ti) (Typ.interp t_i te) (Typ.eqb_interp t_i ti) (Typ.eqb_interp t_i te) (Typ.inh_interp t_i ti) (Typ.inh_interp t_i te) (k1 (Typ.interp t_i) x) (k2 (Typ.interp t_i) y))); auto.
 
         (* Ternary operators *)
         intros [ti te] h1 h2 h3; simpl; rewrite !andb_true_iff; intros [[H1 H2] H3];
@@ -2485,10 +2473,7 @@ Qed.
             case (Typ.cast (v_type Typ.type interp_t (a .[ h3])) te) as [k3| ];
             simpl; try (exists true; reflexivity).
          exists (@FArray.store (Typ.interp t_i ti) (Typ.interp t_i te)
-             (Typ.eqb_interp t_i ti)
-             (Typ.ord_interp t_i ti)
-             (Typ.comp_interp t_i ti) (Typ.ord_interp t_i te) (Typ.comp_interp t_i te)
-             (Typ.inh_interp t_i te) (k1 (Typ.interp t_i) x) (k2 (Typ.interp t_i) y)
+             (Typ.eqb_interp t_i ti) (k1 (Typ.interp t_i) x) (k2 (Typ.interp t_i) y)
              (k3 (Typ.interp t_i) z)); auto.
 
         (* N-ary operators *)
@@ -2625,8 +2610,6 @@ Register Typ.Tpositive as SMTCoq.checker.fol.Terms.Typ.Tpositive.
 Register Typ.TBV as SMTCoq.checker.fol.Terms.Typ.TBV.
 Register Typ.interp as SMTCoq.checker.fol.Terms.Typ.interp.
 Register Typ.eqb_interp as SMTCoq.checker.fol.Terms.Typ.dec_interp.
-Register Typ.ord_interp as SMTCoq.checker.fol.Terms.Typ.ord_interp.
-Register Typ.comp_interp as SMTCoq.checker.fol.Terms.Typ.comp_interp.
 Register Typ.inh_interp as SMTCoq.checker.fol.Terms.Typ.inh_interp.
 Register Typ.i_eqb as SMTCoq.checker.fol.Terms.Typ.i_eqb.
 Register Atom.tval as SMTCoq.checker.fol.Terms.Atom.tval.

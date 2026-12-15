@@ -383,10 +383,7 @@ Section certif.
         rewrite H6d1, H6d2, H14.
         intros.
         specialize (Atom.Bval_inj2 t_i (Typ.TFArray t0 t)
-          (@store _ _
-                  (Typ.eqb_interp t_i t0)
-               _ _ _ (Typ.comp_interp t_i t) _
-               v_val2 v_val3 v_val4) v_val0).
+          (store v_val2 v_val3 v_val4) v_val0).
         intros. specialize (H18 H6).
         rewrite <- H18.
 
@@ -402,8 +399,7 @@ Section certif.
         intros. specialize (H20 Htia2).
         rewrite <- H20.
         apply Typ.i_eqb_spec.
-        apply (read_over_write (elt_dec:=(@Eqb _
-                   (projT2 (Typ.interp_compdec_aux t_i _))))).
+        rewrite read_over_write. reflexivity.
     Qed.
 
 
@@ -683,10 +679,7 @@ Section certif.
 
           rewrite H25a, H25b, H10. intros.
           specialize (Atom.Bval_inj2 t_i (Typ.TFArray t1 t2)
-            (@store _ _
-                    (Typ.eqb_interp t_i t1)
-                   _ _ _ (Typ.comp_interp t_i t2) _
-                   v_vale1 v_vale2 v_vale3) (v_vald1')).
+            (store v_vale1 v_vale2 v_vale3) (v_vald1')).
           intro H25. specialize (H25 Htid1').
 
           unfold Atom.interp_form_hatom, interp_hatom.
@@ -740,14 +733,22 @@ Section certif.
             rewrite Htia2 in Htic2''.
             rewrite <- (Atom.Bval_inj2 _ _ _ _ Htia1) in *.
             rewrite (Atom.Bval_inj2 _ _ _ _ Htic2'') in *.
-            symmetry; now apply read_over_other_write.
+            rewrite read_over_other_write.
+            * reflexivity.
+            * apply _.
+            * exact isif.
 
           + rewrite Htie2 in Htia2.
             rewrite Htia1 in Htic2''.
             rewrite <- (Atom.Bval_inj2 _ _ _ _ Htia2) in *.
             rewrite (Atom.Bval_inj2 _ _ _ _ Htic2'') in *.
-            symmetry; apply read_over_other_write; now auto.
-
+            rewrite read_over_other_write.
+            * reflexivity.
+            * apply _.
+            * intros Hneq.
+              symmetry in Hneq.
+              revert Hneq.
+              exact isif.
 
         - unfold store_of_me.
           case_eq (t_atom .[ c1]); try discriminate.
@@ -840,10 +841,7 @@ Section certif.
 
           rewrite H25a, H25b, H10. intros.
           specialize (Atom.Bval_inj2 t_i (Typ.TFArray t1 t2)
-            (@store _ _
-                   (Typ.eqb_interp t_i t1)
-                   _ _ _ (Typ.comp_interp t_i t2) _
-                   v_vale1 v_vale2 v_vale3) (v_valc1')).
+            (store v_vale1 v_vale2 v_vale3) (v_valc1')).
           intro H25. specialize (H25 Htic1').
           
           unfold Atom.interp_form_hatom, interp_hatom.
@@ -896,13 +894,22 @@ Section certif.
             rewrite Htia2 in Htic2''.
             rewrite <- (Atom.Bval_inj2 _ _ _ _ Htia1) in *.
             rewrite (Atom.Bval_inj2 _ _ _ _ Htic2'') in *.
-            now apply read_over_other_write.
+            rewrite read_over_other_write.
+            * reflexivity.
+            * apply _.
+            * exact isif.
 
           + rewrite Htie2 in Htia2.
             rewrite Htia1 in Htic2''.
             rewrite <- (Atom.Bval_inj2 _ _ _ _ Htia2) in *.
             rewrite (Atom.Bval_inj2 _ _ _ _ Htic2'') in *.
-            apply read_over_other_write; now auto.
+            rewrite read_over_other_write.
+            * reflexivity.
+            * apply _.
+            * intros Hneq.
+              symmetry in Hneq.
+              revert Hneq.
+              exact isif.
     Qed.
 
   Lemma valid_check_ext lres : C.valid rho (check_ext lres).
@@ -1175,10 +1182,7 @@ Section certif.
     unfold Bval. rewrite <- H24.
     rewrite !Typ.cast_refl. intros.
 
-    specialize (Atom.Bval_inj2 t_i t0 (@diff _ _
-       (Typ.eqb_interp t_i t0)
-       _ _ (Typ.eqb_interp t_i v_typec2') _ (Typ.comp_interp t_i v_typec2') (Typ.inh_interp t_i t0) _
-       v_valf1 v_valf2) (v_vald2')).
+    specialize (Atom.Bval_inj2 t_i t0 (diff v_valf1 v_valf2) (v_vald2')).
     intros. specialize (H28 Htid2').
 
     (* semantics *)
@@ -1222,75 +1226,8 @@ Section certif.
     apply Typ.i_eqb_spec_false.
     subst.
 
-    specialize (Atom.Bval_inj2 t_i v_typed2' v_vald2 (@diff
-             _
-             _
-                (@eqbtype_of_compdec
-                   (@type_compdec
-                      (@projT1 Type (fun ty : Type => CompDec ty)
-                         (Typ.interp_compdec_aux t_i v_typed2'))
-                      (@projT2 Type (fun ty : Type => CompDec ty)
-                         (Typ.interp_compdec_aux t_i v_typed2')))
-                   (@projT2 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typed2')))
-             (@ord_of_compdec
-                (@type_compdec
-                   (@projT1 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typed2'))
-                   (@projT2 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typed2')))
-                (@projT2 Type (fun ty : Type => CompDec ty)
-                   (Typ.interp_compdec_aux t_i v_typed2')))
-             (@comp_of_compdec
-                (@type_compdec
-                   (@projT1 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typed2'))
-                   (@projT2 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typed2')))
-                (@projT2 Type (fun ty : Type => CompDec ty)
-                   (Typ.interp_compdec_aux t_i v_typed2')))
-                (@eqbtype_of_compdec
-                   (@type_compdec
-                      (@projT1 Type (fun ty : Type => CompDec ty)
-                         (Typ.interp_compdec_aux t_i v_typec1'))
-                      (@projT2 Type (fun ty : Type => CompDec ty)
-                         (Typ.interp_compdec_aux t_i v_typec1')))
-                   (@projT2 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typec1')))
-             (@ord_of_compdec
-                (@type_compdec
-                   (@projT1 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typec1'))
-                   (@projT2 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typec1')))
-                (@projT2 Type (fun ty : Type => CompDec ty)
-                   (Typ.interp_compdec_aux t_i v_typec1')))
-             (@comp_of_compdec
-                (@type_compdec
-                   (@projT1 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typec1'))
-                   (@projT2 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typec1')))
-                (@projT2 Type (fun ty : Type => CompDec ty)
-                   (Typ.interp_compdec_aux t_i v_typec1')))
-             (@inh_of_compdec
-                (@type_compdec
-                   (@projT1 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typed2'))
-                   (@projT2 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typed2')))
-                (@projT2 Type (fun ty : Type => CompDec ty)
-                   (Typ.interp_compdec_aux t_i v_typed2')))
-             (@inh_of_compdec
-                (@type_compdec
-                   (@projT1 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typec1'))
-                   (@projT2 Type (fun ty : Type => CompDec ty)
-                      (Typ.interp_compdec_aux t_i v_typec1')))
-                (@projT2 Type (fun ty : Type => CompDec ty)
-                   (Typ.interp_compdec_aux t_i v_typec1'))) v_valf1 v_valf2)).
+    specialize (Atom.Bval_inj2 t_i v_typed2' v_vald2 (diff v_valf1 v_valf2)).
     intros H5. specialize (H5 Htid2''').
-    rewrite <- H5.
     specialize (Atom.Bval_inj2 t_i v_typed2' (v_vale2) (v_vald2)).
     intros.
 
@@ -1319,7 +1256,8 @@ Section certif.
       rewrite (Atom.Bval_inj2 t_i _ _ _ Htif2) in *.
       rewrite (Atom.Bval_inj2 t_i _ _ _ Htid2) in *.
 
-      now apply select_at_diff.
+      apply select_at_diff.
+      exact H.
 
     - rewrite Htie2 in Htid2.
       rewrite Htid1 in Htib2.
@@ -1334,7 +1272,10 @@ Section certif.
       rewrite (Atom.Bval_inj2 t_i _ _ _ Htid2) in *.
 
       apply select_at_diff.
-      red in H. red. intro. apply H. auto.
+      intros Hneq.
+      symmetry in Hneq.
+      revert Hneq.
+      exact H.
   Qed.
   
   End Correct.
