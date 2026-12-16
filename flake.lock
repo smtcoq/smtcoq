@@ -5,11 +5,11 @@
         "nixpkgs-lib": "nixpkgs-lib"
       },
       "locked": {
-        "lastModified": 1777678872,
-        "narHash": "sha256-EPIFsulyon7Z1vLQq5Fk64GR8L7cQsT+IPhcsukVbgk=",
+        "lastModified": 1790898470,
+        "narHash": "sha256-zTwuwezD0w3hpga6a6P8emidzAZFyWqlNeRBlpWOOl8=",
         "owner": "hercules-ci",
         "repo": "flake-parts",
-        "rev": "5250617bffd85403b14dbf43c3870e7f255d2c16",
+        "rev": "024633cd702b10285db5cb19b40ad48d2399ba60",
         "type": "github"
       },
       "original": {
@@ -20,25 +20,25 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1792615934,
-        "narHash": "sha256-q1ku4ygV7tdmv5Q9QYwhVDsNMZRJcRYjVczoX5+XWBo=",
-        "rev": "da6dc0e7b26060f2f71ce3ef7088fb56ee44fa36",
+        "lastModified": 1796121032,
+        "narHash": "sha256-CgIwfQ6j+Xac/dYMiXSuMpGYhOGUgSVWVs+FmYuG4Cg=",
+        "rev": "3fa8acbc070dd90e4fca0ddf94ed5d7a891c889b",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/26.05/nixos-26.05.12400.da6dc0e7b260/nixexprs.tar.zst"
+        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.743.3fa8acbc070d/nixexprs.tar.zst"
       },
       "original": {
         "id": "nixpkgs",
-        "ref": "nixos-26.05",
+        "ref": "nixos-26.11",
         "type": "indirect"
       }
     },
     "nixpkgs-lib": {
       "locked": {
-        "lastModified": 1777168982,
-        "narHash": "sha256-GOkGPcboWE9BmGCRMLX3worL4EMnsnG8MyKmXNeYuhQ=",
+        "lastModified": 1790477367,
+        "narHash": "sha256-oujbxmVKDhci2E4EM3KyAbRUgp5/IsCoiA/LfEF7OOk=",
         "owner": "nix-community",
         "repo": "nixpkgs.lib",
-        "rev": "f5901329dade4a6ea039af1433fb087bd9c1fe14",
+        "rev": "f7cd230690d9fc982d06129f9189b101fddcfa3b",
         "type": "github"
       },
       "original": {
@@ -59,11 +59,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1787575763,
-        "narHash": "sha256-15nttb8eIUZynYXDZBuphktiUvlAtSlcMuiUwt1CpZY=",
+        "lastModified": 1793233699,
+        "narHash": "sha256-ABah/Q4LVuG6zbuul4iY5OCLwAeIf5+aR+yOttj0qYg=",
         "owner": "lafeychine",
         "repo": "rocq-utils",
-        "rev": "8c5b523502c83e940cf102f9b7956d738fbd8517",
+        "rev": "e78910d74f4ec57e6b4e6fb18af9d5d41fe64d81",
         "type": "github"
       },
       "original": {
@@ -92,11 +92,11 @@
         "rocq-utils": "rocq-utils"
       },
       "locked": {
-        "lastModified": 1793005398,
-        "narHash": "sha256-o4UmRJ3USzpWcT2JO4R6fKWkSb9wgDNmtxL6OyC02nA=",
+        "lastModified": 1796167500,
+        "narHash": "sha256-6eBTiFRbeORfx5ElVogxrw27AUsFQbx41p3h/QA/MOg=",
         "owner": "rocq-trakt",
         "repo": "trakt",
-        "rev": "c906278660efaa4e82d45c7e8ffe92ed38e1f0c0",
+        "rev": "2093b441fcc374003903c375650f509558b973e4",
         "type": "github"
       },
       "original": {
