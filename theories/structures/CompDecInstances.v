@@ -24,6 +24,21 @@ Definition eqbType_of_eq {A : Type}
   eqb_spec := b_spec
 |}.
 
+Definition eqbCongrType_of_eq {A: Type}
+  (b : A -> A -> bool)
+  (b_spec : forall x y, b x y = true <-> x = y) : EqbCongrType A :=
+: EqbCongrType A :=
+
+Lemma unit_eqbcongr : EqbCongrType unit.
+  Proof.
+    esplit.
+    intros.
+    unfold eqP in H.
+    simpl in H.
+    rewrite H.
+    reflexivity.
+  Defined.
+  Print unit_eqbcongr.
 
 Section Unit.
   Let unit_eqb: unit -> unit -> bool := fun _ _ => true.
@@ -38,6 +53,7 @@ Section Unit.
   Global Instance unit_compdec : CompDec unit := {| Eqb := unit_eqbtype; Inh := unit_inh |}.
 
   Definition unit_typ_compdec := Typ_compdec unit unit_compdec.
+
 End Unit.
 
 Section Bool.

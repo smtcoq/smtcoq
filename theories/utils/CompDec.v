@@ -22,7 +22,13 @@ Class EqbType T := {
   eqP : T -> T -> Prop;
   eqP_equiv :> Equivalence eqP;
   eqb : T -> T -> bool;
-  eqb_spec : forall x y, eqb x y = true <-> eqP x y
+  eqb_spec : forall x y, eqb x y = true <-> eqP x y;
+}.
+
+Class EqbCongrType T := {
+  eqbType :> EqbType T;
+  eqP_congr : forall T' (C': EqbType T') (f: T -> T') a b,
+    eqP a b -> eqP (f a) (f b);
 }.
 
 #[export] Existing Instance eqP_equiv.
@@ -77,7 +83,7 @@ Class Inhabited T := {
 
 Class CompDec T := {
   ty := T;              (* This is redundant for performance reasons *)
-  Eqb :: EqbType ty;
+  Eqb :: EqbCongrType ty;
   Inh :: Inhabited ty
 }.
 
@@ -113,13 +119,22 @@ Section CompDec_from.
   Variable eqb' : T -> T -> bool.
   Variable eqb'_spec : forall x y, eqb' x y = true <-> eqP' x y.
 
+  Variable eqP'_congr :
+    forall T' (C': EqbType T') (f: T -> T') a b,
+                  eqP' a b -> eqP (f a) (f b).
+
   Variable d : T.
 
   Program Instance CompDec_from : (CompDec T) := {|
-    Eqb := {| eqP := eqP';
-              eqP_equiv := eqP'_equiv;
-              eqb := eqb';
-              eqb_spec := eqb'_spec |};
+    Eqb := {|
+      eqbType := {|
+        eqP := eqP';
+        eqP_equiv := eqP'_equiv;
+        eqb := eqb';
+        eqb_spec := eqb'_spec;
+      |};
+      eqP_congr := eqP'_congr;
+    |};
     Inh := {| default_value := d |}
   |}.
 
@@ -200,6 +215,35 @@ Section list_EqbType.
        eqP_equiv := eqP_list_equiv;
        eqb := eqb_list;
        eqb_spec := eqb_list_spec |}.
+
+  Lemma eqP_list_congr (A' : Type) (C' : EqbType A') (f : list A -> A') (a b : list A) :
+     eqP_list a b -> eqP (f a) (f b).
+  Proof.
+    generalize b.
+    induction a as [| x xs IH ].
+    { intros [| y ys ].
+      - intros. reflexivity.
+      - contradiction. }
+
+    { intros [| y ys ].
+      - contradiction.
+      - simpl.
+        intros [H1 H2].
+
+
+
+
+
+
+intros. reflexivity.
+    simpl.
+
+    unfold eqP_list in Heq.
+    rewrite Heq.
+    reflexivity.
+  Qed.
+
+  Global Instance list_eqbcongrtype :
 
 End list_EqbType.
 
