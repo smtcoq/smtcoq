@@ -117,12 +117,12 @@ let mkTrace step_to_coq next _ clist cnil ccons cpair size step def_step r =
 
 
 (* Micromega *)
-module Micromega_plugin_Micromega = Micromega_core_plugin.Micromega
-module Micromega_plugin_Certificate = Micromega_plugin.Certificate
+module Micromega_plugin_Micromega = Micromega_ml_core_plugin.Micromega
+module Micromega_plugin_Certificate = Micromega_ml_plugin.Certificate
 
 let micromega_dump_proof_term p =
   (* Cannot contain evars *)
-  EConstr.Unsafe.to_constr (Micromega_plugin.Coq_micromega.dump_proof_term p)
+  EConstr.Unsafe.to_constr (Micromega_ml_plugin.Coq_micromega.dump_proof_term p)
 
 
 (* Tactics *)
