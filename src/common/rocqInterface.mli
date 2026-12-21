@@ -81,8 +81,8 @@ val mkTrace :
 
 
 (* Micromega *)
-module Micromega_plugin_Micromega = Micromega_core_plugin.Micromega
-module Micromega_plugin_Certificate = Micromega_plugin.Certificate
+module Micromega_plugin_Micromega = Micromega_ml_core_plugin.Micromega
+module Micromega_plugin_Certificate = Micromega_ml_plugin.Certificate
 val micromega_dump_proof_term : Micromega_plugin_Micromega.zArithProof -> constr
 
 
