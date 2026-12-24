@@ -27,8 +27,7 @@ Class EqbType T := {
 
 Class EqbCongrType T := {
   eqbType :> EqbType T;
-  eqP_congr : forall T' (C': EqbType T') (f: T -> T') a b,
-    eqP a b -> eqP (f a) (f b);
+  eqP_leibniz : forall x y, eqP x y -> x = y;
 }.
 
 #[export] Existing Instance eqP_equiv.
@@ -83,7 +82,7 @@ Class Inhabited T := {
 
 Class CompDec T := {
   ty := T;              (* This is redundant for performance reasons *)
-  Eqb :: EqbCongrType ty;
+  Eqb :: EqbType ty;
   Inh :: Inhabited ty
 }.
 
@@ -103,9 +102,15 @@ Proof.
   - apply (proj1 (@eqb_spec T c.(Eqb) x y)).
 Qed.
 
+
+Inductive CompDecCongr (T: Type) (c: CompDec T) : Type :=
+  | NotCongruent : CompDecCongr T c
+  | IsCongruent : (forall x y : T, eqP_of_compdec c x y -> x = y) -> CompDecCongr T c.
+
 Record typ_compdec : Type := Typ_compdec {
   te_carrier : Type;
-  te_compdec : CompDec te_carrier
+  te_compdec : CompDec te_carrier;
+  te_congr : CompDecCongr te_carrier te_compdec
 }.
 
 
@@ -119,27 +124,20 @@ Section CompDec_from.
   Variable eqb' : T -> T -> bool.
   Variable eqb'_spec : forall x y, eqb' x y = true <-> eqP' x y.
 
-  Variable eqP'_congr :
-    forall T' (C': EqbType T') (f: T -> T') a b,
-                  eqP' a b -> eqP (f a) (f b).
-
   Variable d : T.
 
   Program Instance CompDec_from : (CompDec T) := {|
     Eqb := {|
-      eqbType := {|
-        eqP := eqP';
-        eqP_equiv := eqP'_equiv;
-        eqb := eqb';
-        eqb_spec := eqb'_spec;
-      |};
-      eqP_congr := eqP'_congr;
+      eqP := eqP';
+      eqP_equiv := eqP'_equiv;
+      eqb := eqb';
+      eqb_spec := eqb'_spec;
     |};
     Inh := {| default_value := d |}
   |}.
 
   Definition typ_compdec_from : typ_compdec :=
-    Typ_compdec T CompDec_from.
+    Typ_compdec T CompDec_from (NotCongruent T CompDec_from).
 
 End CompDec_from.
 
@@ -149,8 +147,12 @@ Register typ_compdec as SMTCoq.utils.CompDec.typ_compdec.
 Register Typ_compdec as SMTCoq.utils.CompDec.Typ_compdec.
 Register te_carrier as SMTCoq.utils.CompDec.te_carrier.
 Register te_compdec as SMTCoq.utils.CompDec.te_compdec.
+Register te_congr as SMTCoq.utils.CompDec.te_congr.
 Register eqb_of_compdec as SMTCoq.utils.CompDec.eqb_of_compdec.
 Register CompDec as SMTCoq.utils.CompDec.CompDec.
+Register CompDecCongr as SMTCoq.utils.CompDec.CompDecCongr.
+Register IsCongruent as SMTCoq.utils.CompDec.IsCongruent.
+Register NotCongruent as SMTCoq.utils.CompDec.NotCongruent.
 
 
 (* Compatibility of CompDec with standard type constructions *)
@@ -215,35 +217,6 @@ Section list_EqbType.
        eqP_equiv := eqP_list_equiv;
        eqb := eqb_list;
        eqb_spec := eqb_list_spec |}.
-
-  Lemma eqP_list_congr (A' : Type) (C' : EqbType A') (f : list A -> A') (a b : list A) :
-     eqP_list a b -> eqP (f a) (f b).
-  Proof.
-    generalize b.
-    induction a as [| x xs IH ].
-    { intros [| y ys ].
-      - intros. reflexivity.
-      - contradiction. }
-
-    { intros [| y ys ].
-      - contradiction.
-      - simpl.
-        intros [H1 H2].
-
-
-
-
-
-
-intros. reflexivity.
-    simpl.
-
-    unfold eqP_list in Heq.
-    rewrite Heq.
-    reflexivity.
-  Qed.
-
-  Global Instance list_eqbcongrtype :
 
 End list_EqbType.
 
