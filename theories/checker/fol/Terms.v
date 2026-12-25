@@ -317,6 +317,31 @@ Module Typ.
       @inh_of_compdec (interp t) (interp_compdec t).
 
 
+    Fixpoint is_leibniz (t: type) : bool :=
+      match t with
+      | TFArray _ _ => false
+      | Tindex i =>
+        match te_congr (t_i .[of_Z (Z.of_N i)]) with
+        | NotCongruent _ _ => false
+        | IsCongruent _ _ _ => true
+        end
+      | _ => true
+      end.
+
+    Lemma is_leibniz_spec t :
+      is_leibniz t = true ->
+      (forall x y, eqP_of_compdec (interp_compdec t) x y -> x = y).
+    Proof.
+      intros Ht x y Hxy.
+      unfold eqP_of_compdec in Hxy.
+      destruct t as [ ti te | i | | | | ]; try exact Hxy.
+      - discriminate Ht.
+      - simpl in Ht.
+        destruct (te_congr (t_i .[of_Z (Z.of_N i)])) as [ | c].
+        + discriminate Ht.
+        + exact (c x y Hxy).
+    Qed.
+
     (* Boolean equality over interpretation of a btype *)
     Section Interp_Equality.
 
