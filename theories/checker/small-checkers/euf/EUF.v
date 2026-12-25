@@ -21,34 +21,34 @@ Section certif.
 
   Variable t_form : PArray.array Form.form.
   Variable t_atom : PArray.array Atom.atom.
+  Variable t_i : PArray.array CompDec.typ_compdec.
 
   Local Notation get_atom := (PArray.get t_atom) (only parsing).
   Local Notation get_form := (PArray.get t_form) (only parsing).
 
-  Definition get_eq (x:var) (f : int -> int -> C.t) :=
+  Definition get_eq (x:var) (f : Typ.type -> int -> int -> C.t) :=
     match get_form x with
     | Form.Fatom xa =>
       match get_atom xa with
-      | Atom.Abop (Atom.BO_eq _) a b => f a b
+      | Atom.Abop (Atom.BO_eq t) a b => f t a b
       | _ => C._true
       end
     | _ => C._true
     end.
-  (* Register get_eq as PrimInline. *)
 
   Fixpoint check_trans_aux (t1 t2:int)
       (eqs:list _lit) (res:_lit) (clause:C.t) : C.t :=
     match eqs with
     | nil =>
       let xres := Lit.blit res in
-      get_eq xres (fun t1' t2' =>
+      get_eq xres (fun _ t1' t2' =>
          if ((t1 =? t1') && (t2 =? t2')) ||
             ((t1 =? t2') && (t2 =? t1')) then
             Lit.lit xres :: clause
          else C._true)
     | leq::eqs =>
       let xeq := Lit.blit leq in
-      get_eq xeq (fun t t' =>
+      get_eq xeq (fun _ t t' =>
           if t2 =? t' then
             check_trans_aux t1 t eqs res (Lit.nlit xeq :: clause)
           else
@@ -67,12 +67,12 @@ Section certif.
     match eqs with
     | nil =>
       let xres := Lit.blit res in
-        get_eq xres (fun t1 t2 =>
+        get_eq xres (fun _ t1 t2 =>
          if t1 =? t2 then Lit.lit xres :: nil else C._true)
     | leq :: eqs =>
       let xeq := Lit.blit leq in
       get_eq xeq
-        (fun t1 t2 => check_trans_aux t1 t2 eqs res (Lit.nlit xeq :: nil))
+        (fun _ t1 t2 => check_trans_aux t1 t2 eqs res (Lit.nlit xeq :: nil))
     end.
 
   Fixpoint build_congr (eqs:list (option _lit))
@@ -84,10 +84,12 @@ Section certif.
       | None => if t1 =? t2 then build_congr eqs l r c else C._true
       | Some leq =>
         let xeq := Lit.blit leq in
-        get_eq xeq (fun t1' t2' =>
-          if ((t1 =? t1') && (t2 =? t2')) ||
-             ((t1 =? t2') && (t2 =? t1')) then
-            build_congr eqs l r (Lit.nlit xeq :: c)
+        get_eq xeq (fun t t1' t2' =>
+          if Typ.is_leibniz t_i t || (t1 =? t2) then
+            if ((t1 =? t1') && (t2 =? t2')) ||
+               ((t1 =? t2') && (t2 =? t1')) then
+              build_congr eqs l r (Lit.nlit xeq :: c)
+            else C._true
           else C._true)
       end
     | _, _, _ => C._true
@@ -95,7 +97,7 @@ Section certif.
 
   Definition check_congr (leq:_lit) (eqs:list (option _lit)) :=
     let xeq := Lit.blit leq in
-    get_eq xeq (fun t1 t2 =>
+    get_eq xeq (fun _ t1 t2 =>
       match get_atom t1, get_atom t2 with
       | Atom.Abop o1 a1 a2, Atom.Abop o2 b1 b2 =>
         if Atom.bop_eqb o1 o2 then
@@ -138,8 +140,7 @@ Section certif.
 
   Section Proof.
 
-    Variables (t_i : array CompDec.typ_compdec)
-              (t_func : array (Atom.tval t_i))
+    Variables (t_func : array (Atom.tval t_i))
               (ch_atom : Atom.check_atom t_atom)
               (ch_form : Form.check_form t_form)
               (wt_t_atom : Atom.wt t_i t_func t_atom).
@@ -204,7 +205,7 @@ Section certif.
         (Atom.check_aux t_i t_func get_type).
 
     Lemma get_eq_interp :
-      forall (l:_lit) (f:Atom.hatom -> Atom.hatom -> C.t),
+      forall (l:_lit) (f: Typ.type -> Atom.hatom -> Atom.hatom -> C.t),
        (forall xa, t_form.[Lit.blit l] = Form.Fatom xa ->
         forall t a b, t_atom.[xa] = Atom.Abop (Atom.BO_eq t) a b ->
         rho (Lit.blit l) =
@@ -212,7 +213,7 @@ Section certif.
            (Atom.apply_binop t_i t t Typ.Tbool (Typ.i_eqb t_i t)
               (interp_hatom a) (interp_hatom b)) ->
         Typ.eqb (get_type a) t -> Typ.eqb (get_type b) t ->
-        C.interp rho (f a b)) ->
+        C.interp rho (f t a b)) ->
       C.interp rho (get_eq (Lit.blit l) f).
     Proof.
       intros l f Hf;unfold get_eq.
@@ -372,29 +373,39 @@ Section certif.
       apply H;constructor.
       destruct a.
       apply get_eq_interp;intros.
-      match goal with |- context [if ?x then _ else _] =>
-       case_eq x;intros;auto with smtcoq_euf smtcoq_core end.
-      apply IHlp;simpl;intros.
-      rewrite Lit.interp_nlit;unfold Var.interp.
-      case_eq (rho (Lit.blit i1));intros;simpl;[ | auto with smtcoq_euf smtcoq_core].
-      apply H;constructor;trivial with smtcoq_euf smtcoq_core.
-      generalize (Atom.check_aux_interp_hatom _ t_func _ wf_t_atom a), (Atom.check_aux_interp_hatom _ t_func _ wf_t_atom b). rewrite Typ.eqb_spec in H3. rewrite Typ.eqb_spec in H4. unfold Atom.get_type in H3, H4. rewrite H3,H4. intros [va HHa] [vb HHb].
-      revert H7;rewrite H2;unfold Atom.apply_binop; simpl.
-      unfold Atom.interp_hatom.
-      rewrite HHa, HHb;simpl;rewrite Typ.cast_refl;simpl.
-      intros W;change (is_true (Typ.i_eqb t_i t va vb)) in W.
-      rewrite Typ.i_eqb_spec in W.
-      rewrite orb_true_iff, !andb_true_iff in H5;destruct H5 as
-        [ [H5 H7] | [H5 H7]].
-      - rewrite Uint63.eqb_spec in H5. rewrite Uint63.eqb_spec in H7. subst.
-        rewrite HHa, HHb;trivial with smtcoq_euf smtcoq_core.
-        admit.
-      - rewrite Uint63.eqb_spec in H5. rewrite Uint63.eqb_spec in H7. subst.
-        rewrite HHa, HHb;trivial with smtcoq_euf smtcoq_core.
-        admit.
+      case_eq (Typ.is_leibniz t_i t); intros Ht; simpl.
+      - match goal with |- context [if ?x then _ else _] =>
+         case_eq x;intros;auto with smtcoq_euf smtcoq_core end.
+        apply IHlp;simpl;intros.
+        rewrite Lit.interp_nlit;unfold Var.interp.
+        case_eq (rho (Lit.blit i1));intros;simpl;[ | auto with smtcoq_euf smtcoq_core].
+        apply H;constructor;trivial with smtcoq_euf smtcoq_core.
+        generalize (Atom.check_aux_interp_hatom _ t_func _ wf_t_atom a), (Atom.check_aux_interp_hatom _ t_func _ wf_t_atom b). rewrite Typ.eqb_spec in H3. rewrite Typ.eqb_spec in H4. unfold Atom.get_type in H3, H4. rewrite H3,H4. intros [va HHa] [vb HHb].
+        revert H7;rewrite H2;unfold Atom.apply_binop; simpl.
+        unfold Atom.interp_hatom.
+        rewrite HHa, HHb;simpl;rewrite Typ.cast_refl;simpl.
+        intros W;change (is_true (Typ.i_eqb t_i t va vb)) in W.
+        rewrite Typ.i_eqb_spec in W.
+        rewrite orb_true_iff, !andb_true_iff in H5;destruct H5 as
+          [ [H5 H7] | [H5 H7]].
+        + rewrite Uint63.eqb_spec in H5. rewrite Uint63.eqb_spec in H7. subst.
+          rewrite HHa, HHb;trivial with smtcoq_euf smtcoq_core. f_equal.
+          apply (Typ.is_leibniz_spec t_i _ Ht va vb W).
+        + rewrite Uint63.eqb_spec in H5. rewrite Uint63.eqb_spec in H7. subst.
+          rewrite HHa, HHb;trivial with smtcoq_euf smtcoq_core.
+          f_equal. symmetry.
+          apply (Typ.is_leibniz_spec t_i _ Ht va vb W).
+      - case_eq (i =? i0); intros Hrefl; auto with smtcoq_euf smtcoq_core.
+        match goal with |- context [if ?x then _ else _] =>
+         case_eq x;intros;auto with smtcoq_euf smtcoq_core end.
+        apply IHlp; simpl; intros.
+        rewrite Lit.interp_nlit; unfold Var.interp.
+        case_eq (rho (Lit.blit i1)); intros; simpl; auto with smtcoq_euf smtcoq_core.
+        apply H; constructor; trivial with smtcoq_euf smtcoq_core.
+        rewrite Uint63.eqb_spec in Hrefl. now subst.
       - destruct (Misc.reflect_eqb i i0); [subst | auto with smtcoq_euf smtcoq_core].
         apply IHlp; intros; apply H; constructor; auto with smtcoq_euf smtcoq_core.
-    Admitted.
+    Qed.
 
     Lemma valid_check_congr :
        forall leq eqs,
