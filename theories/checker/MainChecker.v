@@ -400,8 +400,8 @@ Inductive step :=
       | ImmBuildDef2 pos cid => S.set_clause s pos (check_ImmBuildDef2 t_form s cid)
       | ImmBuildProj pos cid i => S.set_clause s pos (check_ImmBuildProj t_form s cid i)
       | EqTr pos l fl => S.set_clause s pos (check_trans t_form t_atom l fl)
-      | EqCgr pos l fl => S.set_clause s pos (check_congr t_form t_atom l fl)
-      | EqCgrP pos l1 l2 fl => S.set_clause s pos (check_congr_pred t_form t_atom l1 l2 fl)
+      | EqCgr pos l fl => S.set_clause s pos (check_congr t_form t_atom t_i l fl)
+      | EqCgrP pos l1 l2 fl => S.set_clause s pos (check_congr_pred t_form t_atom t_i l1 l2 fl)
       | LiaMicromega pos cl c => S.set_clause s pos (check_micromega t_form t_atom cl c)
       | LiaDiseq pos l => S.set_clause s pos (check_diseq t_form t_atom l)
       | SplArith pos orig res l => S.set_clause s pos (check_spl_arith t_form t_atom (S.get s orig) res l)
@@ -897,6 +897,8 @@ Module Checker_Ext.
 
   Section Checker.
 
+  Variable t_i : array CompDec.typ_compdec.
+  Variable t_func : array (Atom.tval t_i).
   Variable t_atom : array Atom.atom.
   Variable t_form : array Form.form.
 
@@ -960,8 +962,8 @@ Module Checker_Ext.
       | ImmBuildDef2 pos cid => S.set_clause s pos (check_ImmBuildDef2 t_form s cid)
       | ImmBuildProj pos cid i => S.set_clause s pos (check_ImmBuildProj t_form s cid i)
       | EqTr pos l fl => S.set_clause s pos (check_trans t_form t_atom l fl)
-      | EqCgr pos l fl => S.set_clause s pos (check_congr t_form t_atom l fl)
-      | EqCgrP pos l1 l2 fl => S.set_clause s pos (check_congr_pred t_form t_atom l1 l2 fl)
+      | EqCgr pos l fl => S.set_clause s pos (check_congr t_form t_atom t_i l fl)
+      | EqCgrP pos l1 l2 fl => S.set_clause s pos (check_congr_pred t_form t_atom t_i l1 l2 fl)
       | LiaMicromega pos cl c => S.set_clause s pos (check_micromega t_form t_atom cl c)
       | LiaDiseq pos l => S.set_clause s pos (check_diseq t_form t_atom l)
       | SplArith pos orig res l => S.set_clause s pos (check_spl_arith t_form t_atom (S.get s orig) res l)
@@ -992,14 +994,13 @@ Module Checker_Ext.
 
   Lemma step_checker_correct :
     Form.check_form t_form -> Atom.check_atom t_atom ->
-    forall t_i t_func,
     let rho := Form.interp_state_var (Atom.interp_form_hatom t_i t_func t_atom) (Atom.interp_form_hatom_bv t_i t_func t_atom) t_form in
       Atom.wt t_i t_func t_atom ->
       forall s, S.valid rho s ->
         forall st : step, S.valid rho (step_checker s st).
   Proof.
     set (empty_bv := (fun (a:Atom.atom) s => BITVECTOR_LIST.zeros s)).
-    intros H1 H2 t_i t_func rho H10 s Hs. destruct (Form.check_form_correct (Atom.interp_form_hatom t_i t_func t_atom) (Atom.interp_form_hatom_bv t_i t_func t_atom) _ H1)
+    intros H1 H2 rho H10 s Hs. destruct (Form.check_form_correct (Atom.interp_form_hatom t_i t_func t_atom) (Atom.interp_form_hatom_bv t_i t_func t_atom) _ H1)
     as [[Ht1 Ht2] Ht3]. destruct (Atom.check_atom_correct _ H2) as
     [Ha1 Ha2]. intros [pos res|pos cid c|pos cid lf|pos|pos|pos l|pos l|pos l i|pos cid
     |pos cid|pos cid i|pos l fl|pos l fl|pos l1 l2 fl|pos cl c|pos l|pos orig res l
@@ -1054,14 +1055,13 @@ Module Checker_Ext.
 
   Lemma checker_correct :
     Form.check_form t_form -> Atom.check_atom t_atom ->
-    forall t_i t_func,
     let rho := Form.interp_state_var (Atom.interp_form_hatom t_i t_func t_atom) (Atom.interp_form_hatom_bv t_i t_func t_atom) t_form in
       Atom.wt t_i t_func t_atom ->
       forall s t confl,
         checker C.is_false s t confl ->
         ~ (S.valid rho s).
   Proof.
-    unfold checker; intros H1 H2 t_i t_func rho H10; apply _checker__correct.
+    unfold checker; intros H1 H2 rho H10; apply _checker__correct.
     intros c H; apply C.is_false_correct; auto with smtcoq_core.
     apply step_checker_correct; auto with smtcoq_core.
   Qed.
@@ -1076,13 +1076,13 @@ Module Checker_Ext.
 
   Lemma checker_ext_correct : forall d used_roots c,
     checker_ext d used_roots c = true ->
-    forall t_i t_func, Atom.wt t_i t_func t_atom ->
-                       ~ Euf_Checker.valid t_func t_atom t_form d.
+    Atom.wt t_i t_func t_atom ->
+    ~ Euf_Checker.valid t_func t_atom t_form d.
   Proof.
     unfold checker_ext.
     intros d used_roots (nclauses, t, confl).
     rewrite !andb_true_iff.
-    intros [[H1 H2] H3] t_i t_func H10 H.
+    intros [[H1 H2] H3] H10 H.
     eelim checker_correct; try eassumption.
     apply Euf_Checker.add_roots_correct; try assumption.
     apply S.valid_make.

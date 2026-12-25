@@ -317,7 +317,7 @@ Module Typ.
       @inh_of_compdec (interp t) (interp_compdec t).
 
 
-    Fixpoint is_leibniz (t: type) : bool :=
+    Definition is_leibniz (t: type) : bool :=
       match t with
       | TFArray _ _ => false
       | Tindex i =>
