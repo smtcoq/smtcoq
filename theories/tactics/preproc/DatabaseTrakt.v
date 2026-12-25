@@ -24,12 +24,16 @@ Trakt Add Relation 2 (@eq bool) (Bool.eqb) (eqbool_Booleqb_embedding).
 
 (* Boolean relations for Z *)
 
-From Stdlib Require Import ZArith.
+From Stdlib Require Import ZArith Uint63.
 
 
 Lemma eqZ_Zeqb_embedding: forall n m : Z, n = m <-> (Z.eqb n m) = true.
 Proof. intros n m. now rewrite Z.eqb_eq. Qed.
 Trakt Add Relation 2 (@eq Z) (Z.eqb) (eqZ_Zeqb_embedding).
+
+Lemma eqint_int63eqb_embedding: forall n m : int, n = m <-> (Uint63.eqb n m) = true.
+Proof. intros n m. now rewrite Uint63.eqb_spec. Qed.
+Trakt Add Relation 2 (@eq int) (Uint63.eqb) (eqint_int63eqb_embedding).
 
 Lemma ltZ_Zltb_embedding: forall n m : Z, (n < m)%Z <-> (Z.ltb n m) = true.
 Proof. intros n m. now rewrite Z.ltb_lt. Qed.

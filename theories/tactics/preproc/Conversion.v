@@ -10,7 +10,7 @@
 (**************************************************************************)
 
 
-From Stdlib Require Import ZArith.
+From Stdlib Require Import ZArith Uint63.
 
 From Ltac2 Require Import Ltac2.
 (* Set Default Proof Mode "Classic". *)
@@ -46,7 +46,7 @@ Ltac2 is_interpreted_type ty :=
   lazy_match! ty with
   | BVList.BITVECTOR_LIST.bitvector _ => true
   | FArray.farray _ _ => true
-  | Z => true | nat => true | positive => true
+  | Z => true | nat => true | positive => true | int => true
   | bool => true
   | _ => false
   end.
