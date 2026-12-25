@@ -221,8 +221,12 @@ val ctyp_compdec : coqTerm
 val cTyp_compdec : coqTerm
 val cte_carrier : coqTerm
 val cte_compdec : coqTerm
+val cte_congr : coqTerm
 val ceqb_of_compdec : coqTerm
 val cCompDec : coqTerm
+val cCompDecCongr : coqTerm
+val cIsCongruent : coqTerm
+val cNotCongruent : coqTerm
 
 val cunit_typ_compdec : coqTerm
 val cbool_compdec : coqTerm

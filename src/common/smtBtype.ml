@@ -135,6 +135,10 @@ let copy t =
     unsup_tbl = Hashtbl.copy t.unsup_tbl }
 
 
+let typ_compdec t compdec =
+  mklApp cTyp_compdec [| t; compdec; mklApp cNotCongruent [| t; compdec |] |]
+
+
 (* Should we give a way to clear it? *)
 let op_coq_types = Hashtbl.create 17
 let get_coq_type_op = Hashtbl.find op_coq_types
@@ -156,7 +160,7 @@ let interp_tbl reify =
                let compdec_var = RocqInterface.mkVar compdec_name in
                let compdec_type = mklApp cCompDec [| ty |] in
                reify.cuts <- (compdec_name, compdec_type) :: reify.cuts;
-               let ce = mklApp cTyp_compdec [|ty; compdec_var|] in
+               let ce = typ_compdec ty compdec_var in
                t.(it.index) <- ce;
                Some (Tindex {index = it.index; hval = CompDec ce})
          )
@@ -218,7 +222,7 @@ let declare reify t typ_uninterpreted_type =
   res
 
 let declare_compdec reify t compdec =
-  let ce = mklApp cTyp_compdec [|t; compdec|] in
+  let ce = typ_compdec t compdec in
   let ty = declare reify t (CompDec ce) in
   (match ty with Tindex h -> Hashtbl.add op_coq_types h.index t | _ -> assert false);
   ty
@@ -251,7 +255,7 @@ let rec compdec_btype reify = function
            let c, args = RocqInterface.decompose_app_list compdec in
            if RocqInterface.eq_constr c (Lazy.force cTyp_compdec) then
              match args with
-               | [_; tic] -> tic
+               | [_; tic; _] -> tic
                | _ -> assert false
            else assert false
         | _ -> assert false
@@ -262,7 +266,7 @@ let declare_and_compdec reify t ty =
   try Hashtbl.find reify.unsup_tbl ty
   with Not_found ->
     let res =
-      declare reify t (CompDec (mklApp cTyp_compdec [|t; compdec_btype reify ty|]))
+      declare reify t (CompDec (typ_compdec t (compdec_btype reify ty)))
     in
     Hashtbl.add reify.unsup_tbl ty res;
     res
@@ -311,7 +315,7 @@ let of_coq_compdec reify t compdec =
          (match i.hval with
             | CompDec _ -> ty
             | Delayed _ ->
-               let ce = mklApp cTyp_compdec [|t; compdec|] in
+               let ce = typ_compdec t compdec in
                i.hval <- CompDec ce;
                let res = Tindex i in
                res

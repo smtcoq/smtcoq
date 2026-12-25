@@ -267,8 +267,12 @@ let ctyp_compdec = classes_gc "typ_compdec"
 let cTyp_compdec = classes_gc "Typ_compdec"
 let cte_carrier = classes_gc "te_carrier"
 let cte_compdec = classes_gc "te_compdec"
+let cte_congr = classes_gc "te_congr"
 let ceqb_of_compdec = classes_gc "eqb_of_compdec"
 let cCompDec = classes_gc "CompDec"
+let cCompDecCongr = classes_gc "CompDecCongr"
+let cIsCongruent = classes_gc "IsCongruent"
+let cNotCongruent = classes_gc "NotCongruent"
 
 let classesi_prefix = "SMTCoq.structures.CompDecInstances"
 let classesi_gc = gc classesi_prefix
